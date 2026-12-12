@@ -55,6 +55,12 @@ ifdef REBUILD
 FORCE_REBUILD=force_rebuild
 endif
 
+ifdef SEPARATE_COMPILE
+ifndef PORT_OBJS
+$(error PORT_OBJS must be defined when SEPARATE_COMPILE is enabled)
+endif
+endif
+
 CFLAGS += -DITERATIONS=$(ITERATIONS)
 
 CORE_FILES = core_list_join core_main core_matrix core_state core_util
@@ -64,7 +70,7 @@ OBJS = $(addprefix $(OPATH),$(addsuffix $(OEXT),$(CORE_FILES)) $(PORT_OBJS))
 OUTNAME = coremark$(EXE)
 OUTFILE = $(OPATH)$(OUTNAME)
 LOUTCMD = $(OFLAG) $(OUTFILE) $(LFLAGS_END)
-OUTCMD = $(OUTFLAG) $(OUTFILE) $(LFLAGS_END)
+OUTCMD = $(OUTFLAG) $(OUTFILE) $(LDFLAGS) $(LFLAGS_END)
 
 HEADERS = coremark.h 
 CHECK_FILES = $(ORIG_SRCS) $(HEADERS)

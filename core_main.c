@@ -18,7 +18,7 @@ Original Author: Shay Gal-on
 
 /* File: core_main.c
         This file contains the framework to acquire a block of memory, seed
-   initial parameters, tun t he benchmark and report the results.
+   initial parameters, tune the benchmark and report the results.
 */
 #include "coremark.h"
 
@@ -82,7 +82,11 @@ ee_s32 get_seed_32(int i);
 #endif
 
 #if (MEM_METHOD == MEM_STATIC)
+#ifdef STATIC_MEMBLK_ATTR
+STATIC_MEMBLK_ATTR ee_u8 static_memblk[TOTAL_DATA_SIZE];
+#else
 ee_u8 static_memblk[TOTAL_DATA_SIZE];
+#endif
 #endif
 char *mem_name[3] = { "Static", "Heap", "Stack" };
 /* Function: main
@@ -104,15 +108,19 @@ char *mem_name[3] = { "Static", "Heap", "Stack" };
 
 */
 
+#ifndef MAIN_FUNC_NAME
+#define MAIN_FUNC_NAME main
+#endif
+
 #if MAIN_HAS_NOARGC
 MAIN_RETURN_TYPE
-main(void)
+MAIN_FUNC_NAME(void)
 {
     int   argc = 0;
     char *argv[1];
 #else
 MAIN_RETURN_TYPE
-main(int argc, char *argv[])
+MAIN_FUNC_NAME(int argc, char *argv[])
 {
 #endif
     ee_u16       i, j = 0, num_algorithms = 0;
@@ -160,7 +168,7 @@ main(int argc, char *argv[])
     }
 #if (MEM_METHOD == MEM_STATIC)
     results[0].memblock[0] = (void *)static_memblk;
-    results[0].size        = TOTAL_DATA_SIZE;
+    results[0].datasize    = TOTAL_DATA_SIZE;
     results[0].err         = 0;
 #if (MULTITHREAD > 1)
 #error "Cannot use a static data area with multiple contexts!"
@@ -170,10 +178,10 @@ main(int argc, char *argv[])
     {
         ee_s32 malloc_override = get_seed(7);
         if (malloc_override != 0)
-            results[i].size = malloc_override;
+            results[i].datasize = malloc_override;
         else
-            results[i].size = TOTAL_DATA_SIZE;
-        results[i].memblock[0] = portable_malloc(results[i].size);
+            results[i].datasize = TOTAL_DATA_SIZE;
+        results[i].memblock[0] = portable_malloc(results[i].datasize);
         results[i].seed1       = results[0].seed1;
         results[i].seed2       = results[0].seed2;
         results[i].seed3       = results[0].seed3;
@@ -184,7 +192,7 @@ main(int argc, char *argv[])
 for (i = 0; i < MULTITHREAD; i++)
 {
     results[i].memblock[0] = stack_memblock + i * TOTAL_DATA_SIZE;
-    results[i].size        = TOTAL_DATA_SIZE;
+    results[i].datasize    = TOTAL_DATA_SIZE;
     results[i].seed1       = results[0].seed1;
     results[i].seed2       = results[0].seed2;
     results[i].seed3       = results[0].seed3;
@@ -202,7 +210,7 @@ for (i = 0; i < MULTITHREAD; i++)
             num_algorithms++;
     }
     for (i = 0; i < MULTITHREAD; i++)
-        results[i].size = results[i].size / num_algorithms;
+        results[i].datasize = results[i].datasize / num_algorithms;
     /* Assign pointers */
     for (i = 0; i < NUM_ALGORITHMS; i++)
     {
@@ -211,7 +219,7 @@ for (i = 0; i < MULTITHREAD; i++)
         {
             for (ctx = 0; ctx < MULTITHREAD; ctx++)
                 results[ctx].memblock[i + 1]
-                    = (char *)(results[ctx].memblock[0]) + results[0].size * j;
+                    = (char *)(results[ctx].memblock[0]) + results[0].datasize * j;
             j++;
         }
     }
@@ -221,11 +229,11 @@ for (i = 0; i < MULTITHREAD; i++)
         if (results[i].execs & ID_LIST)
         {
             results[i].list = core_list_init(
-                results[0].size, results[i].memblock[1], results[i].seed1);
+                results[0].datasize, results[i].memblock[1], results[i].seed1);
         }
         if (results[i].execs & ID_MATRIX)
         {
-            core_init_matrix(results[0].size,
+            core_init_matrix(results[0].datasize,
                              results[i].memblock[2],
                              (ee_s32)results[i].seed1
                                  | (((ee_s32)results[i].seed2) << 16),
@@ -234,7 +242,7 @@ for (i = 0; i < MULTITHREAD; i++)
         if (results[i].execs & ID_STATE)
         {
             core_init_state(
-                results[0].size, results[i].seed1, results[i].memblock[3]);
+                results[0].datasize, results[i].seed1, results[i].memblock[3]);
         }
     }
 
@@ -287,8 +295,7 @@ for (i = 0; i < MULTITHREAD; i++)
     seedcrc = crc16(results[0].seed1, seedcrc);
     seedcrc = crc16(results[0].seed2, seedcrc);
     seedcrc = crc16(results[0].seed3, seedcrc);
-    seedcrc = crc16(results[0].size, seedcrc);
-
+    seedcrc = crc16(results[0].datasize, seedcrc);
     switch (seedcrc)
     {                /* test known output for common seeds */
         case 0x8a02: /* seed1=0, seed2=0, seed3=0x66, size 2000 per algorithm */
@@ -315,7 +322,7 @@ for (i = 0; i < MULTITHREAD; i++)
             ee_printf("2K validation run parameters for coremark.\n");
             break;
         default:
-            total_errors = -1;
+            total_errors++;
             break;
     }
     if (known_id >= 0)
@@ -355,7 +362,7 @@ for (i = 0; i < MULTITHREAD; i++)
     }
     total_errors += check_data_types();
     /* and report results */
-    ee_printf("CoreMark Size    : %lu\n", (long unsigned)results[0].size);
+    ee_printf("CoreMark Size    : %lu\n", (long unsigned)results[0].datasize);
     ee_printf("Total ticks      : %lu\n", (long unsigned)total_time);
 #if HAS_FLOAT
     ee_printf("Total time (secs): %f\n", time_in_secs(total_time));
@@ -364,11 +371,19 @@ for (i = 0; i < MULTITHREAD; i++)
                   default_num_contexts * results[0].iterations
                       / time_in_secs(total_time));
 #else
-    ee_printf("Total time (secs): %d\n", time_in_secs(total_time));
+#if HAS_C99
+    ee_printf("Total time (secs): %"PRIu32"\n", time_in_secs(total_time));
     if (time_in_secs(total_time) > 0)
-        ee_printf("Iterations/Sec   : %d\n",
+        ee_printf("Iterations/Sec   : %"PRIu32"\n",
                   default_num_contexts * results[0].iterations
                       / time_in_secs(total_time));
+#else
+    ee_printf("Total time (secs): %d\n", (int)time_in_secs(total_time));
+    if (time_in_secs(total_time) > 0)
+        ee_printf("Iterations/Sec   : %d\n", (int) (
+                  default_num_contexts * results[0].iterations
+                      / time_in_secs(total_time)));
+#endif
 #endif
     if (time_in_secs(total_time) < 10)
     {
@@ -426,7 +441,7 @@ for (i = 0; i < MULTITHREAD; i++)
     }
     if (total_errors > 0)
         ee_printf("Errors detected\n");
-    if (total_errors < 0)
+    if (known_id < 0)
         ee_printf(
             "Cannot validate operation for these seed values, please compare "
             "with results on a known platform.\n");
