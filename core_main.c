@@ -397,7 +397,7 @@ for (i = 0; i < MULTITHREAD; i++)
     ee_printf("Compiler version : %s\n", COMPILER_VERSION);
     ee_printf("Compiler flags   : %s\n", COMPILER_FLAGS);
 #if (MULTITHREAD > 1)
-    ee_printf("Parallel %s : %d\n", PARALLEL_METHOD, default_num_contexts);
+    ee_printf("Parallel %s : %lu\n", PARALLEL_METHOD, (unsigned long)default_num_contexts);
 #endif
     ee_printf("Memory location  : %s\n", MEM_LOCATION);
     /* output for verification */
@@ -433,7 +433,7 @@ for (i = 0; i < MULTITHREAD; i++)
 #endif
 
 #if (MULTITHREAD > 1)
-            ee_printf(" / %d:%s", default_num_contexts, PARALLEL_METHOD);
+            ee_printf(" / %lu:%s", (unsigned long)default_num_contexts, PARALLEL_METHOD);
 #endif
             ee_printf("\n");
         }
